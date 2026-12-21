@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.DisposableEffect
@@ -181,7 +182,8 @@ fun MediaViewerScreen(
     item: MediaItem,
     imageLoader: ImageLoader,
     onClose: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onTrash: () -> Unit
 ) {
     val context = LocalContext.current
     var isFavorite by remember(item) { mutableStateOf(favoriteKey(item) in readFavorites(context)) }
@@ -224,6 +226,9 @@ fun MediaViewerScreen(
                 }
                 IconButton(onClick = { shareMedia(context, item) }) {
                     Icon(Icons.Outlined.Share, contentDescription = "Share", tint = ExtraWhite)
+                }
+                IconButton(onClick = onTrash) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Move to trash", tint = Color(0xFFFF8585))
                 }
             }
         }
