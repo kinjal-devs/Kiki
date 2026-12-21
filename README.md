@@ -27,10 +27,10 @@ A premium, completely offline Android photo and video gallery.
 - Android 13+ image/video permission handling and Android 14+ selected-media access declaration.
 - Video thumbnail decoding dependency.
 - Calendar browsing screen with monthly media groupings.
-- Private Vault entry screen with custom password setup and unlock using a salted PBKDF2-HMAC-SHA256 verifier.
+- Separate Private Vault with a salted PBKDF2-HMAC-SHA256 UI password verifier and Android Keystore-backed AES-256-GCM encrypted app-private media storage. Import creates an encrypted copy; images can be previewed, items exported, or deleted.
 
 ## Important security status
-The current Vault is still only a password-gated UI foundation. Private-media import, Android Keystore-backed encryption at rest, encrypted viewing, and secure export are not implemented yet. Do not store sensitive media in the Vault until those features are implemented and tested.
+The Vault now encrypts imported media at rest with an Android Keystore AES-GCM key and supports encrypted listing, image preview, export, and deletion. Its password verifier gates the UI but is not used to derive the encryption key. App data removal or uninstall permanently removes the key and vault contents. Background-lock behavior, recovery, export edge cases, and security-focused automated tests remain before release; do not treat it as a substitute for device-level security.
 
 ## Architecture and roadmap
 See [docs/implementation-plan.md](docs/implementation-plan.md) for the locked decisions, architecture boundaries, implementation stages, permission rules, vault security requirements, and quality gates.
