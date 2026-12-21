@@ -85,6 +85,7 @@ private fun KikiApp() {
     var photos by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var hasPermission by remember { mutableStateOf(false) }
     var selectedMedia by remember { mutableStateOf<MediaItem?>(null) }
+    var editingMedia by remember { mutableStateOf<MediaItem?>(null) }
     val context = LocalContext.current
     val imageLoader = remember(context) {
         ImageLoader.Builder(context)
@@ -107,11 +108,18 @@ private fun KikiApp() {
         onBackground = White, onSurface = White
     )) {
         Surface(Modifier.fillMaxSize(), color = Black) {
-            if (selectedMedia != null) {
+            if (editingMedia != null) {
+                PhotoEditorScreen(
+                    item = editingMedia!!,
+                    onClose = { selectedMedia = editingMedia; editingMedia = null },
+                    onSaved = { selectedMedia = editingMedia; editingMedia = null }
+                )
+            } else if (selectedMedia != null) {
                 MediaViewerScreen(
                     item = selectedMedia!!,
                     imageLoader = imageLoader,
-                    onClose = { selectedMedia = null }
+                    onClose = { selectedMedia = null },
+                    onEdit = { editingMedia = selectedMedia; selectedMedia = null }
                 )
             } else {
                 Column(Modifier.fillMaxSize()) {
