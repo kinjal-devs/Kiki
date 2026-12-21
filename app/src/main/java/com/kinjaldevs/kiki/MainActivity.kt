@@ -3,11 +3,13 @@ package com.kinjaldevs.kiki
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.database.Cursor
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
+import com.kinjaldevs.kiki.core.media.MediaItem
+import com.kinjaldevs.kiki.core.media.MediaKind
+import com.kinjaldevs.kiki.core.media.MediaStoreRepository
+import coil.ImageLoader
+import coil.decode.VideoFrameDecoder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -45,8 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
@@ -69,26 +69,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class GalleryPhoto(val id: Long, val uri: Uri, val dateMillis: Long)
-
 @Composable
 private fun KikiApp() {
     var tab by remember { mutableIntStateOf(0) }
-    var photos by remember { mutableStateOf<List<GalleryPhoto>>(emptyList()) }
+    var photos by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var hasPermission by remember { mutableStateOf(false) }
     val context = LocalContext.current
-
-    val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
-        else Manifest.permission.READ_EXTERNAL_STORAGE
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        hasPermission = it
+    val imageLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components { add(VideoFrameDecoder.Factory()) }
+            .build()
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        hasPermission = hasAnyMediaPermission(context)
     }
 
     LaunchedEffect(Unit) {
-        hasPermission = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        hasPermission = hasAnyMediaPermission(context)
     }
     LaunchedEffect(hasPermission) {
-        if (hasPermission) photos = withContext(Dispatchers.IO) { loadPhotos(context) }
+        if (hasPermission) photos = loadPhotos(context)
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -101,11 +101,12 @@ private fun KikiApp() {
                     when (tab) {
                         0 -> GalleryScreen(
                             photos = photos,
+                            imageLoader = imageLoader,
                             hasPermission = hasPermission,
                             onRequestPermission = { launcher.launch(permission) },
                             onCalendar = { tab = 1 }
                         )
-                        1 -> CalendarScreen(photos)
+                        1 -> CalendarScreen(photos, imageLoader)
                         else -> VaultScreen(context)
                     }
                 }
@@ -115,33 +116,31 @@ private fun KikiApp() {
     }
 }
 
-private fun loadPhotos(context: Context): List<GalleryPhoto> {
-    val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-    val projection = arrayOf(
-        MediaStore.Images.Media._ID,
-        MediaStore.Images.Media.DATE_ADDED
+private suspend fun loadPhotos(context: Context): List<MediaItem> =
+    MediaStoreRepository(context.contentResolver).getAllMedia()
+
+private fun mediaPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 34 -> arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
     )
-    val result = mutableListOf<GalleryPhoto>()
-    val cursor: Cursor? = context.contentResolver.query(
-        collection, projection, null, null,
-        "${MediaStore.Images.Media.DATE_ADDED} DESC"
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO
     )
-    cursor?.use {
-        val idColumn = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-        val dateColumn = it.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
-        while (it.moveToNext()) {
-            val id = it.getLong(idColumn)
-            val dateMillis = it.getLong(dateColumn) * 1000L
-            val uri = Uri.withAppendedPath(collection, id.toString())
-            result += GalleryPhoto(id, uri, dateMillis)
-        }
-    }
-    return result
+    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
 }
+
+private fun hasAnyMediaPermission(context: Context): Boolean =
+    mediaPermissions().any { permission ->
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
 
 @Composable
 private fun GalleryScreen(
-    photos: List<GalleryPhoto>,
+    photos: List<MediaItem>,
+    imageLoader: ImageLoader,
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
     onCalendar: () -> Unit
@@ -170,7 +169,7 @@ private fun GalleryScreen(
             EmptyState("No photos yet", "Photos on this device will appear here.", null, null)
         } else {
             val sections = remember(photos) {
-                photos.groupBy { dayLabel(it.dateMillis) }.toList()
+                photos.groupBy { dayLabel(it.dateTakenMillis) }.toList()
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -190,14 +189,33 @@ private fun GalleryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            items(itemsForDay, key = { it.id }) { photo ->
-                                AsyncImage(
-                                    model = photo.uri,
-                                    contentDescription = "Gallery photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxWidth().height(133.dp)
+                            items(itemsForDay, key = { "${it.kind}-${it.id}" }) { photo ->
+                                Box(
+                                    Modifier.fillMaxWidth().height(133.dp)
                                         .clip(RoundedCornerShape(25.dp))
-                                )
+                                ) {
+                                    AsyncImage(
+                                        model = photo.uri,
+                                        imageLoader = imageLoader,
+                                        contentDescription = if (photo.kind == MediaKind.VIDEO) "Video: ${photo.displayName}" else "Photo: ${photo.displayName}",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    if (photo.kind == MediaKind.VIDEO) {
+                                        Surface(
+                                            color = Color(0x99000000),
+                                            shape = RoundedCornerShape(20.dp),
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                                        ) {
+                                            Text(
+                                                "▶ ${formatDuration(photo.durationMillis ?: 0L)}",
+                                                color = White,
+                                                fontSize = 9.sp,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -205,6 +223,15 @@ private fun GalleryScreen(
             }
         }
     }
+}
+
+private fun formatDuration(durationMillis: Long): String {
+    val totalSeconds = durationMillis / 1000L
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%d:%02d".format(minutes, seconds)
 }
 
 private fun dayLabel(time: Long): String {
@@ -219,14 +246,14 @@ private fun dayLabel(time: Long): String {
 }
 
 @Composable
-private fun CalendarScreen(photos: List<GalleryPhoto>) {
+private fun CalendarScreen(photos: List<MediaItem>, imageLoader: ImageLoader) {
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp)) {
         Text("Calendar", fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Text("Your memories, by month", color = Muted, fontSize = 14.sp)
         Spacer(Modifier.height(26.dp))
         val months = photos.groupBy {
-            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(it.dateMillis))
+            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(it.dateTakenMillis))
         }
         if (months.isEmpty()) {
             Text("Your photo calendar will appear here.", color = Muted)
@@ -240,6 +267,7 @@ private fun CalendarScreen(photos: List<GalleryPhoto>) {
                             monthPhotos.take(5).forEach { photo ->
                                 AsyncImage(
                                     model = photo.uri,
+                                    imageLoader = imageLoader,
                                     contentDescription = "Memory from $month",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(58.dp).clip(RoundedCornerShape(16.dp))
