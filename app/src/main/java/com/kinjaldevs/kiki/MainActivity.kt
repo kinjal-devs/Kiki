@@ -214,7 +214,7 @@ private fun dayLabel(time: Long): String {
     return when (value) {
         today -> "Today"
         yesterday -> "Yesterday"
-        else -> SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(time))
+        else -> SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(time))
     }
 }
 
