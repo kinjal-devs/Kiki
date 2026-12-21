@@ -92,12 +92,13 @@ private fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(color = Color(0xFF171717), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, contentDescription = null, tint = Color(0xFFC6A7FF), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
+            content()
         }
     }
 }
