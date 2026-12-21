@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
@@ -74,6 +76,7 @@ private fun KikiApp() {
     var tab by remember { mutableIntStateOf(0) }
     var photos by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var hasPermission by remember { mutableStateOf(false) }
+    var selectedMedia by remember { mutableStateOf<MediaItem?>(null) }
     val context = LocalContext.current
     val imageLoader = remember(context) {
         ImageLoader.Builder(context)
@@ -96,21 +99,32 @@ private fun KikiApp() {
         onBackground = White, onSurface = White
     )) {
         Surface(Modifier.fillMaxSize(), color = Black) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
-                    when (tab) {
-                        0 -> GalleryScreen(
-                            photos = photos,
-                            imageLoader = imageLoader,
-                            hasPermission = hasPermission,
-                            onRequestPermission = { launcher.launch(mediaPermissions()) },
-                            onCalendar = { tab = 1 }
-                        )
-                        1 -> CalendarScreen(photos, imageLoader)
-                        else -> VaultScreen(context)
+            if (selectedMedia != null) {
+                MediaViewerScreen(
+                    item = selectedMedia!!,
+                    imageLoader = imageLoader,
+                    onClose = { selectedMedia = null }
+                )
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        when (tab) {
+                            0 -> GalleryScreen(
+                                photos = photos,
+                                imageLoader = imageLoader,
+                                hasPermission = hasPermission,
+                                onRequestPermission = { launcher.launch(mediaPermissions()) },
+                                onCalendar = { tab = 3 },
+                                onOpenMedia = { selectedMedia = it }
+                            )
+                            1 -> AlbumsScreen(photos, imageLoader) { selectedMedia = it }
+                            2 -> FavoritesScreen(photos, imageLoader) { selectedMedia = it }
+                            3 -> CalendarScreen(photos, imageLoader)
+                            else -> VaultScreen(context)
+                        }
                     }
+                    FloatingNavigation(tab = tab, onTab = { tab = it })
                 }
-                FloatingNavigation(tab = tab, onTab = { tab = it })
             }
         }
     }
@@ -143,7 +157,8 @@ private fun GalleryScreen(
     imageLoader: ImageLoader,
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
-    onCalendar: () -> Unit
+    onCalendar: () -> Unit,
+    onOpenMedia: (MediaItem) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -192,7 +207,7 @@ private fun GalleryScreen(
                             items(itemsForDay, key = { "${it.kind}-${it.id}" }) { photo ->
                                 Box(
                                     Modifier.fillMaxWidth().height(133.dp)
-                                        .clip(RoundedCornerShape(25.dp))
+                                        .clip(RoundedCornerShape(25.dp)).clickable { onOpenMedia(photo) }
                                 ) {
                                     AsyncImage(
                                         model = photo.uri,
@@ -404,12 +419,14 @@ private fun FloatingNavigation(tab: Int, onTab: (Int) -> Unit) {
         Surface(
             color = Color(0xFF202020),
             shape = RoundedCornerShape(32.dp),
-            modifier = Modifier.width(226.dp).height(62.dp)
+            modifier = Modifier.width(330.dp).height(62.dp)
         ) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 NavIcon(Icons.Outlined.Collections, "Gallery", tab == 0) { onTab(0) }
-                NavIcon(Icons.Outlined.CalendarMonth, "Calendar", tab == 1) { onTab(1) }
-                NavIcon(Icons.Outlined.Lock, "Private vault", tab == 2) { onTab(2) }
+                NavIcon(Icons.Outlined.FolderOpen, "Albums", tab == 1) { onTab(1) }
+                NavIcon(Icons.Outlined.FavoriteBorder, "Favorites", tab == 2) { onTab(2) }
+                NavIcon(Icons.Outlined.CalendarMonth, "Calendar", tab == 3) { onTab(3) }
+                NavIcon(Icons.Outlined.Lock, "Private vault", tab == 4) { onTab(4) }
             }
         }
     }
