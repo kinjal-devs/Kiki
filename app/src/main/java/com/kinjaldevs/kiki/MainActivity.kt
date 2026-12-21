@@ -8,6 +8,7 @@ import android.os.Bundle
 import com.kinjaldevs.kiki.core.media.MediaItem
 import com.kinjaldevs.kiki.core.media.MediaKind
 import com.kinjaldevs.kiki.core.media.MediaStoreRepository
+import com.kinjaldevs.kiki.core.vault.VaultStorage
 import coil.ImageLoader
 import coil.decode.VideoFrameDecoder
 import androidx.activity.ComponentActivity
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +56,9 @@ import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Black = Color(0xFF000000)
 private val Panel = Color(0xFF171717)
@@ -331,6 +336,42 @@ private fun VaultScreen(context: Context) {
     var confirmation by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val vault = remember(context) { VaultStorage(context) }
+    val scope = rememberCoroutineScope()
+    var vaultEntries by remember { mutableStateOf<List<VaultStorage.Entry>>(emptyList()) }
+    var previewBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var previewTitle by remember { mutableStateOf<String?>(null) }
+    var pendingExport by remember { mutableStateOf<VaultStorage.Entry?>(null) }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) { vault.import(uri) }
+                    vaultEntries = withContext(Dispatchers.IO) { vault.list() }
+                }.onFailure { error = it.message ?: "Could not add this item to the vault." }
+            }
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val entry = pendingExport
+        if (uri != null && entry != null) {
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { vault.export(entry.id, uri) } }
+                    .onFailure { error = it.message ?: "Export failed." }
+                pendingExport = null
+            }
+        } else pendingExport = null
+    }
+
+    LaunchedEffect(unlocked) {
+        if (unlocked) {
+            vaultEntries = withContext(Dispatchers.IO) { vault.list() }
+        } else {
+            previewBytes?.fill(0)
+            previewBytes = null
+            previewTitle = null
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 26.dp),
@@ -355,9 +396,56 @@ private fun VaultScreen(context: Context) {
         Spacer(Modifier.height(26.dp))
 
         if (unlocked) {
-            Text("Your private gallery is ready for its encrypted media storage.", color = Muted)
-            Spacer(Modifier.height(18.dp))
-            OutlinedButton(onClick = { unlocked = false; password = "" }) { Text("Lock vault") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { importLauncher.launch(arrayOf("image/*", "video/*")) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Black)
+                ) { Text("Add media") }
+                OutlinedButton(onClick = { unlocked = false; password = "" }) { Text("Lock") }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Encrypted on this device", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            if (vaultEntries.isEmpty()) {
+                Text("Your vault is empty. Add photos or videos to create encrypted copies.", color = Muted)
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    vaultEntries.forEach { entry ->
+                        Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Text(entry.displayName, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text(formatDurationOrSize(entry.sizeBytes), color = Muted, fontSize = 11.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (entry.mimeType.startsWith("image/")) {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    val result = withContext(Dispatchers.IO) { vault.read(entry.id) }
+                                                    previewTitle = result.first.displayName
+                                                    previewBytes = result.second
+                                                }.onFailure { error = it.message ?: "Could not open this encrypted item." }
+                                            }
+                                        }) { Text("View") }
+                                    }
+                                    TextButton(onClick = {
+                                        pendingExport = entry
+                                        exportLauncher.launch(entry.displayName)
+                                    }) { Text("Export") }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                withContext(Dispatchers.IO) { vault.delete(entry.id) }
+                                                vaultEntries = withContext(Dispatchers.IO) { vault.list() }
+                                            }.onFailure { error = it.message ?: "Could not delete this item." }
+                                        }
+                                    }) { Text("Delete", color = Color(0xFFFF8585)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             OutlinedTextField(
                 value = password,
@@ -425,6 +513,39 @@ private fun VaultScreen(context: Context) {
             }
         }
     }
+
+    if (previewBytes != null) {
+        AlertDialog(
+            onDismissRequest = {
+                previewBytes?.fill(0)
+                previewBytes = null
+                previewTitle = null
+            },
+            title = { Text(previewTitle ?: "Private photo") },
+            text = {
+                AsyncImage(
+                    model = previewBytes,
+                    contentDescription = "Decrypted private photo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    previewBytes?.fill(0)
+                    previewBytes = null
+                    previewTitle = null
+                }) { Text("Close") }
+            }
+        )
+    }
+}
+
+private fun formatDurationOrSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> String.format(Locale.getDefault(), "%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0)
+    else -> "$bytes B"
 }
 
 private fun derivePasswordHash(password: String, salt: ByteArray): ByteArray {
