@@ -3,6 +3,7 @@ package com.kinjaldevs.kiki
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import com.kinjaldevs.kiki.core.media.MediaItem
@@ -15,6 +16,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -523,12 +526,7 @@ private fun VaultScreen(context: Context) {
             },
             title = { Text(previewTitle ?: "Private photo") },
             text = {
-                AsyncImage(
-                    model = previewBytes,
-                    contentDescription = "Decrypted private photo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
-                )
+                VaultPreview(previewBytes!!)
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -538,6 +536,30 @@ private fun VaultScreen(context: Context) {
                 }) { Text("Close") }
             }
         )
+    }
+}
+
+@Composable
+private fun VaultPreview(bytes: ByteArray) {
+    val bitmap = remember(bytes) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+        BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample }
+        )?.asImageBitmap()
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = "Decrypted private photo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+        )
+    } else {
+        Text("This encrypted item could not be previewed.")
     }
 }
 
