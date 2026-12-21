@@ -103,7 +103,7 @@ private fun KikiApp() {
                             photos = photos,
                             imageLoader = imageLoader,
                             hasPermission = hasPermission,
-                            onRequestPermission = { launcher.launch(permission) },
+                            onRequestPermission = { launcher.launch(mediaPermissions()) },
                             onCalendar = { tab = 1 }
                         )
                         1 -> CalendarScreen(photos, imageLoader)
