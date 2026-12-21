@@ -29,8 +29,7 @@ fun TrashScreen(
     context: Context,
     imageLoader: ImageLoader,
     refreshKey: Int,
-    onRestore: (MediaItem) -> Unit,
-    onOpenMedia: (MediaItem) -> Unit
+    onRestore: (MediaItem) -> Unit
 ) {
     var trashedMedia by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -84,9 +83,6 @@ fun TrashScreen(
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                 Text(item.displayName, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1)
                                 Text(item.bucketName ?: "Device media", color = Color(0xFF929292), fontSize = 11.sp)
-                                TextButton(onClick = { onOpenMedia(item) }, contentPadding = PaddingValues(0.dp)) {
-                                    Text("Preview", color = Color(0xFFC6A7FF), fontSize = 11.sp)
-                                }
                             }
                             TextButton(onClick = { onRestore(item) }) {
                                 Text("Restore", color = Color(0xFFC6A7FF))
