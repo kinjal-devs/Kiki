@@ -1,4 +1,4 @@
-package com.kiki.gallery
+package com.kinjaldevs.kiki
 
 import android.content.Context
 import android.os.Build
