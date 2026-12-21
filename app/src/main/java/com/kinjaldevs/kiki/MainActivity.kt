@@ -6,9 +6,13 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
+import android.app.Activity
+import android.provider.MediaStore
+import android.widget.Toast
 import com.kinjaldevs.kiki.core.media.MediaItem
 import com.kinjaldevs.kiki.core.media.MediaKind
 import com.kinjaldevs.kiki.core.media.MediaStoreRepository
+import com.kinjaldevs.kiki.core.media.TrashRepository
 import com.kinjaldevs.kiki.core.vault.VaultStorage
 import coil.ImageLoader
 import coil.decode.VideoFrameDecoder
@@ -16,6 +20,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,6 +91,8 @@ private fun KikiApp() {
     var hasPermission by remember { mutableStateOf(false) }
     var selectedMedia by remember { mutableStateOf<MediaItem?>(null) }
     var editingMedia by remember { mutableStateOf<MediaItem?>(null) }
+    var trashRefreshKey by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val imageLoader = remember(context) {
         ImageLoader.Builder(context)
@@ -94,6 +101,22 @@ private fun KikiApp() {
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasPermission = hasAnyMediaPermission(context)
+    }
+    val trashLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            scope.launch {
+                photos = loadPhotos(context)
+                trashRefreshKey += 1
+            }
+        }
+    }
+    val onTrashAction: (MediaItem, Boolean) -> Unit = { media, shouldTrash ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val request = MediaStore.createTrashRequest(context.contentResolver, listOf(media.uri), shouldTrash)
+            trashLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+        } else {
+            Toast.makeText(context, "System trash requires Android 11 or newer.", Toast.LENGTH_LONG).show()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -119,7 +142,8 @@ private fun KikiApp() {
                     item = selectedMedia!!,
                     imageLoader = imageLoader,
                     onClose = { selectedMedia = null },
-                    onEdit = { editingMedia = selectedMedia; selectedMedia = null }
+                    onEdit = { editingMedia = selectedMedia; selectedMedia = null },
+                    onTrash = { onTrashAction(selectedMedia!!, true); selectedMedia = null }
                 )
             } else {
                 Column(Modifier.fillMaxSize()) {
@@ -136,6 +160,7 @@ private fun KikiApp() {
                             1 -> AlbumsScreen(photos, imageLoader) { selectedMedia = it }
                             2 -> FavoritesScreen(photos, imageLoader) { selectedMedia = it }
                             3 -> CalendarScreen(photos, imageLoader)
+                            4 -> TrashScreen(context, imageLoader, trashRefreshKey, { onTrashAction(it, false) }) { selectedMedia = it }
                             else -> VaultScreen(context)
                         }
                     }
@@ -600,14 +625,15 @@ private fun FloatingNavigation(tab: Int, onTab: (Int) -> Unit) {
         Surface(
             color = Color(0xFF202020),
             shape = RoundedCornerShape(32.dp),
-            modifier = Modifier.width(330.dp).height(62.dp)
+            modifier = Modifier.width(304.dp).height(62.dp)
         ) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 NavIcon(Icons.Outlined.Collections, "Gallery", tab == 0) { onTab(0) }
                 NavIcon(Icons.Outlined.FolderOpen, "Albums", tab == 1) { onTab(1) }
                 NavIcon(Icons.Outlined.FavoriteBorder, "Favorites", tab == 2) { onTab(2) }
                 NavIcon(Icons.Outlined.CalendarMonth, "Calendar", tab == 3) { onTab(3) }
-                NavIcon(Icons.Outlined.Lock, "Private vault", tab == 4) { onTab(4) }
+                NavIcon(Icons.Outlined.DeleteOutline, "Trash", tab == 4) { onTab(4) }
+                NavIcon(Icons.Outlined.Lock, "Private vault", tab == 5) { onTab(5) }
             }
         }
     }
@@ -621,7 +647,7 @@ private fun NavIcon(
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.size(52.dp).clip(CircleShape)
+        Modifier.size(44.dp).clip(CircleShape)
             .background(if (selected) Color(0xFF3A3344) else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
