@@ -20,12 +20,12 @@ class PhotoEditorMathTest {
     @Test
     fun zeroSaturationUsesLuminanceForEveryOutputChannel() {
         val matrix = colorMatrixValues(PhotoEdits(saturation = 0f))
-        assertEquals(matrix[0], matrix[1], 0.0001f)
-        assertEquals(matrix[1], matrix[2], 0.0001f)
-        assertEquals(matrix[5], matrix[6], 0.0001f)
-        assertEquals(matrix[6], matrix[7], 0.0001f)
-        assertEquals(matrix[10], matrix[11], 0.0001f)
-        assertEquals(matrix[11], matrix[12], 0.0001f)
+        assertEquals(matrix[0], matrix[5], 0.0001f)
+        assertEquals(matrix[1], matrix[6], 0.0001f)
+        assertEquals(matrix[2], matrix[7], 0.0001f)
+        assertEquals(matrix[0], matrix[10], 0.0001f)
+        assertEquals(matrix[1], matrix[11], 0.0001f)
+        assertEquals(matrix[2], matrix[12], 0.0001f)
     }
 
     @Test
