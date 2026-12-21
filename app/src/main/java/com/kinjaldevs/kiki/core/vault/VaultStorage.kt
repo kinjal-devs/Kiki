@@ -47,6 +47,7 @@ class VaultStorage(context: Context) {
         }
 
         try {
+            var plainSize = 0L
             resolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(destination).use { raw ->
                     raw.write(MAGIC)
@@ -56,12 +57,12 @@ class VaultStorage(context: Context) {
                         DataOutputStream(encrypted).use { data ->
                             data.writeUTF(displayName)
                             data.writeUTF(mimeType)
-                            input.copyTo(data, DEFAULT_BUFFER_SIZE)
+                            plainSize = input.copyTo(data, DEFAULT_BUFFER_SIZE)
                         }
                     }
                 }
             } ?: error("Unable to open the selected media.")
-            return Entry(id, displayName, mimeType, destination.length())
+            return Entry(id, displayName, mimeType, plainSize)
         } catch (error: Exception) {
             destination.delete()
             throw error
@@ -90,12 +91,22 @@ class VaultStorage(context: Context) {
     }
 
     fun export(id: String, destination: Uri) {
-        val (_, bytes) = read(id)
         resolver.openOutputStream(destination, "w")?.use { output ->
-            output.write(bytes)
+            copyDecryptedContent(id, output)
             output.flush()
         } ?: error("Unable to create the export destination.")
-        bytes.fill(0)
+    }
+
+    private fun copyDecryptedContent(id: String, output: OutputStream) {
+        FileInputStream(fileFor(id)).use { raw ->
+            val cipher = decryptCipher(raw)
+            CipherInputStream(raw, cipher).use { decrypted ->
+                val data = DataInputStream(decrypted)
+                data.readUTF()
+                data.readUTF()
+                data.copyTo(output, DEFAULT_BUFFER_SIZE)
+            }
+        }
     }
 
     fun delete(id: String): Boolean = fileFor(id).delete()
