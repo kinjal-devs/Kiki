@@ -209,7 +209,7 @@ private fun GalleryScreen(
         } else if (visiblePhotos.isEmpty()) {
             EmptyState("No photos yet", "Photos on this device will appear here.", null, null)
         } else {
-            val sections = remember(photos) {
+            val sections = remember(visiblePhotos) {
                 visiblePhotos.groupBy { dayLabel(it.dateTakenMillis) }.toList()
             }
             LazyColumn(
