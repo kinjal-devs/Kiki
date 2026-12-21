@@ -160,9 +160,18 @@ private fun GalleryScreen(
     onCalendar: () -> Unit,
     onOpenMedia: (MediaItem) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var mediaFilter by remember { mutableIntStateOf(0) }
+    val visiblePhotos = remember(photos, searchQuery, mediaFilter) {
+        photos.filter { item ->
+            val matchesText = searchQuery.isBlank() || item.displayName.contains(searchQuery, ignoreCase = true) || item.bucketName.orEmpty().contains(searchQuery, ignoreCase = true)
+            val matchesType = when (mediaFilter) { 1 -> item.kind == MediaKind.IMAGE; 2 -> item.kind == MediaKind.VIDEO; else -> true }
+            matchesText && matchesType
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 22.dp),
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -173,6 +182,23 @@ private fun GalleryScreen(
             }
         }
 
+        if (hasPermission) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                singleLine = true,
+                placeholder = { Text("Search photos, videos, folders") },
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF353535), cursorColor = Accent)
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = mediaFilter == 0, onClick = { mediaFilter = 0 }, label = { Text("All") })
+                FilterChip(selected = mediaFilter == 1, onClick = { mediaFilter = 1 }, label = { Text("Photos") })
+                FilterChip(selected = mediaFilter == 2, onClick = { mediaFilter = 2 }, label = { Text("Videos") })
+            }
+        }
+
         if (!hasPermission) {
             EmptyState(
                 title = "Your gallery starts here",
@@ -180,11 +206,11 @@ private fun GalleryScreen(
                 action = "Allow access",
                 onAction = onRequestPermission
             )
-        } else if (photos.isEmpty()) {
+        } else if (visiblePhotos.isEmpty()) {
             EmptyState("No photos yet", "Photos on this device will appear here.", null, null)
         } else {
             val sections = remember(photos) {
-                photos.groupBy { dayLabel(it.dateTakenMillis) }.toList()
+                visiblePhotos.groupBy { dayLabel(it.dateTakenMillis) }.toList()
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
