@@ -162,7 +162,7 @@ private fun KikiApp() {
                             1 -> AlbumsScreen(photos, imageLoader) { selectedMedia = it }
                             2 -> FavoritesScreen(photos, imageLoader) { selectedMedia = it }
                             3 -> CalendarScreen(photos, imageLoader)
-                            4 -> TrashScreen(context, imageLoader, trashRefreshKey, { onTrashAction(it, false) }) { selectedMedia = it }
+                            4 -> TrashScreen(context, imageLoader, trashRefreshKey) { onTrashAction(it, false) }
                             6 -> SettingsScreen(context, photos, hasPermission) { tab = 0 }
                             else -> VaultScreen(context)
                         }
