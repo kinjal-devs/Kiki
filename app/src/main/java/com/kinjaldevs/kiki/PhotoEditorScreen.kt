@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private data class PhotoEdits(
+internal data class PhotoEdits(
     val brightness: Float = 0f,
     val contrast: Float = 1f,
     val saturation: Float = 1f,
@@ -227,13 +227,13 @@ private fun EditorSlider(
     }
 }
 
-private fun calculateSampleSize(width: Int, height: Int, maxDimension: Int): Int {
+internal fun calculateSampleSize(width: Int, height: Int, maxDimension: Int): Int {
     var sample = 1
     while (width / sample > maxDimension || height / sample > maxDimension) sample *= 2
     return sample
 }
 
-private fun colorMatrixValues(edits: PhotoEdits): FloatArray {
+internal fun colorMatrixValues(edits: PhotoEdits): FloatArray {
     val saturation = edits.saturation
     val contrast = edits.contrast
     val inverse = 1f - saturation
