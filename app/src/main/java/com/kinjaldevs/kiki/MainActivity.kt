@@ -155,12 +155,14 @@ private fun KikiApp() {
                                 hasPermission = hasPermission,
                                 onRequestPermission = { launcher.launch(mediaPermissions()) },
                                 onCalendar = { tab = 3 },
+                                onSettings = { tab = 6 },
                                 onOpenMedia = { selectedMedia = it }
                             )
                             1 -> AlbumsScreen(photos, imageLoader) { selectedMedia = it }
                             2 -> FavoritesScreen(photos, imageLoader) { selectedMedia = it }
                             3 -> CalendarScreen(photos, imageLoader)
                             4 -> TrashScreen(context, imageLoader, trashRefreshKey, { onTrashAction(it, false) }) { selectedMedia = it }
+                            6 -> SettingsScreen(context, photos, hasPermission) { tab = 0 }
                             else -> VaultScreen(context)
                         }
                     }
@@ -199,6 +201,7 @@ private fun GalleryScreen(
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
     onCalendar: () -> Unit,
+    onSettings: () -> Unit,
     onOpenMedia: (MediaItem) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -219,7 +222,7 @@ private fun GalleryScreen(
             Text("Gallery", fontSize = 29.sp, fontWeight = FontWeight.SemiBold, color = White)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RoundIcon(Icons.Outlined.CalendarMonth, "Calendar", onCalendar)
-                RoundIcon(Icons.Outlined.Settings, "Settings") { }
+                RoundIcon(Icons.Outlined.Settings, "Settings", onSettings)
             }
         }
 
