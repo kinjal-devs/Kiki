@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -175,7 +176,8 @@ private fun MediaGrid(
 fun MediaViewerScreen(
     item: MediaItem,
     imageLoader: ImageLoader,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onEdit: () -> Unit
 ) {
     val context = LocalContext.current
     var isFavorite by remember(item) { mutableStateOf(favoriteKey(item) in readFavorites(context)) }
@@ -189,6 +191,11 @@ fun MediaViewerScreen(
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "Close viewer", tint = ExtraWhite)
             }
             Row {
+                if (item.kind == MediaKind.IMAGE) {
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Outlined.Tune, contentDescription = "Edit photo", tint = ExtraWhite)
+                    }
+                }
                 IconButton(onClick = {
                     isFavorite = !isFavorite
                     writeFavorite(context, item, isFavorite)
