@@ -399,6 +399,10 @@ private fun VaultScreen(context: Context) {
         Spacer(Modifier.height(26.dp))
 
         if (unlocked) {
+            error?.let {
+                Text(it, color = Color(0xFFFF7777), fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { importLauncher.launch(arrayOf("image/*", "video/*")) },
