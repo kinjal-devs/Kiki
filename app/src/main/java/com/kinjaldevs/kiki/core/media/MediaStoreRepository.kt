@@ -3,6 +3,7 @@ package com.kinjaldevs.kiki.core.media
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.Cursor
+import android.os.Build
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,38 +41,38 @@ class MediaStoreRepository(
 
     private fun queryImages(): List<MediaItem> {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
-            MediaStore.Images.Media._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.DATE_ADDED,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.Images.ImageColumns.DATE_TAKEN,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.WIDTH,
-            MediaStore.MediaColumns.HEIGHT,
-            "bucket_id",
-            "bucket_display_name"
-        )
+        val projection = buildList {
+            add(MediaStore.Images.Media._ID)
+            add(MediaStore.MediaColumns.DISPLAY_NAME)
+            add(MediaStore.MediaColumns.MIME_TYPE)
+            add(MediaStore.MediaColumns.DATE_ADDED)
+            add(MediaStore.MediaColumns.DATE_MODIFIED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Images.ImageColumns.DATE_TAKEN)
+            add(MediaStore.MediaColumns.SIZE)
+            add(MediaStore.MediaColumns.WIDTH)
+            add(MediaStore.MediaColumns.HEIGHT)
+            add("bucket_id")
+            add("bucket_display_name")
+        }.toTypedArray()
         return query(collection, projection, MediaKind.IMAGE)
     }
 
     private fun queryVideos(): List<MediaItem> {
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
-            MediaStore.Video.Media._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.DATE_ADDED,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.DATE_TAKEN,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.WIDTH,
-            MediaStore.MediaColumns.HEIGHT,
-            MediaStore.Video.VideoColumns.DURATION,
-            "bucket_id",
-            "bucket_display_name"
-        )
+        val projection = buildList {
+            add(MediaStore.Video.Media._ID)
+            add(MediaStore.MediaColumns.DISPLAY_NAME)
+            add(MediaStore.MediaColumns.MIME_TYPE)
+            add(MediaStore.MediaColumns.DATE_ADDED)
+            add(MediaStore.MediaColumns.DATE_MODIFIED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.MediaColumns.DATE_TAKEN)
+            add(MediaStore.MediaColumns.SIZE)
+            add(MediaStore.MediaColumns.WIDTH)
+            add(MediaStore.MediaColumns.HEIGHT)
+            add(MediaStore.Video.VideoColumns.DURATION)
+            add("bucket_id")
+            add("bucket_display_name")
+        }.toTypedArray()
         return query(collection, projection, MediaKind.VIDEO)
     }
 
@@ -83,7 +84,8 @@ class MediaStoreRepository(
         val result = mutableListOf<MediaItem>()
         val sortOrder = "${MediaStore.MediaColumns.DATE_ADDED} DESC"
 
-        contentResolver.query(collection, projection, null, null, sortOrder)?.use { cursor ->
+        try {
+            contentResolver.query(collection, projection, null, null, sortOrder)?.use { cursor ->
             val idIndex = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
             val nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
             val mimeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
@@ -120,6 +122,11 @@ class MediaStoreRepository(
                         cursor.getLong(durationIndex) else null
                 )
             }
+            }
+        } catch (_: SecurityException) {
+            // Android 13+ can grant image and video access independently.
+            // Keep the permitted media types available when the other type is denied.
+            return emptyList()
         }
         return result
     }
