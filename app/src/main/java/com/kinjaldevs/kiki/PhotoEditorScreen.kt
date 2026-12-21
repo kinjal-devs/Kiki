@@ -103,7 +103,6 @@ fun PhotoEditorScreen(
         source = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(item.uri)?.use { input ->
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                input.mark(16)
                 BitmapFactory.decodeStream(input, null, bounds)
                 val sample = calculateSampleSize(bounds.outWidth, bounds.outHeight, 4096)
                 context.contentResolver.openInputStream(item.uri)?.use { second ->
@@ -154,8 +153,8 @@ fun PhotoEditorScreen(
                         colorFilter = ColorFilter.colorMatrix(ColorMatrix(matrixValues)),
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             rotationZ = edits.rotation
-                            scaleX = edits.crop
-                            scaleY = edits.crop
+                            scaleX = 1f / edits.crop
+                            scaleY = 1f / edits.crop
                         }
                     )
                     loadingError != null -> Text(loadingError!!, color = Color(0xFFFF8A8A))
@@ -203,7 +202,7 @@ fun PhotoEditorScreen(
                         Text("Rotate")
                     }
                     TextButton(onClick = { applyEdit(PhotoEdits()) }) { Text("Reset") }
-                    Text("JPEG · high quality", color = Color(0xFF999999), fontSize = 10.sp)
+                    Text("JPEG · up to 4096px", color = Color(0xFF999999), fontSize = 10.sp)
                 }
             }
         }
