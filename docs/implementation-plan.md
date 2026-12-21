@@ -58,6 +58,14 @@ The app is being evolved from its initial Compose prototype toward feature-orien
 - Verify the encrypted copy before offering removal of the original.
 - Document recovery and uninstall/data-loss behavior clearly.
 
+## Open-source references
+
+These projects are used as implementation and UX references, not copied wholesale:
+
+- [Fossify Gallery](https://github.com/FossifyOrg/Gallery) — mature offline Android gallery feature coverage and media-management UX. It is GPL-3.0; no source code is copied into Kiki.
+- [Android Image Cropper](https://github.com/CanHub/Android-Image-Cropper) — Apache-2.0 reference for crop interaction and image-editing integration.
+- [AndroidX Media3](https://github.com/androidx/media) — Apache-2.0 official playback stack for future in-app video playback.
+
 ## Quality gates
 
 - Build and unit tests pass in GitHub Actions.
