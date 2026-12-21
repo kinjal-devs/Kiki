@@ -50,12 +50,13 @@ The app is being evolved from its initial Compose prototype toward feature-orien
 
 ## Vault security rules
 
-- Password verification alone is not encryption.
+- Password verification alone is not encryption. The UI password verifier and the Android Keystore media-encryption key are separate mechanisms in the current implementation.
 - Use a random data-encryption key protected by Android Keystore.
 - Encrypt private media with an authenticated mode such as AES-GCM and unique nonces.
 - Keep private files and thumbnails in app-private storage.
 - Never expose vault items to MediaStore, ordinary search, sharing targets, or gallery collections.
-- Verify the encrypted copy before offering removal of the original.
+- Import creates an encrypted copy; it never deletes the original. Export decrypts only to a user-selected destination.
+- Clearing app data or uninstalling removes the app-private ciphertext and its Android Keystore key; there is no recovery path yet.
 - Document recovery and uninstall/data-loss behavior clearly.
 
 ## Open-source references
@@ -73,4 +74,4 @@ These projects are used as implementation and UX references, not copied wholesal
 - Empty libraries and revoked permissions are handled gracefully.
 - Large libraries load incrementally and do not decode full-size images in the grid.
 - File operations require clear confirmation and handle failures without losing user data.
-- The Vault is not advertised as secure until encrypted import, encrypted viewing, and secure lifecycle handling are implemented and tested.
+- The Vault is not release-ready until key lifecycle, background locking, export failure handling, encrypted-thumbnail behavior, and automated security tests are complete.
