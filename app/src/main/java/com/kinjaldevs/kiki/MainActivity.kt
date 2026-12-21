@@ -1,240 +1,437 @@
 package com.kinjaldevs.kiki
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Collections
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-private val KikiBackground = Color(0xFF111116)
-private val KikiSurface = Color(0xFF1B1B23)
-private val KikiViolet = Color(0xFFB7A0FF)
-private val KikiMuted = Color(0xFF9995A5)
+private val Black = Color(0xFF000000)
+private val Panel = Color(0xFF171717)
+private val Tile = Color(0xFF202020)
+private val White = Color(0xFFF5F5F5)
+private val Muted = Color(0xFF929292)
+private val Accent = Color(0xFFC6A7FF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.BLACK
+        window.navigationBarColor = android.graphics.Color.BLACK
         setContent { KikiApp() }
     }
 }
 
+private data class GalleryPhoto(val id: Long, val uri: Uri, val dateMillis: Long)
+
 @Composable
 private fun KikiApp() {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
+    var photos by remember { mutableStateOf<List<GalleryPhoto>>(emptyList()) }
+    var hasPermission by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = KikiViolet,
-            onPrimary = Color(0xFF21163D),
-            background = KikiBackground,
-            surface = KikiSurface,
-            onBackground = Color(0xFFF5F2FA),
-            onSurface = Color(0xFFF5F2FA),
-            secondary = KikiMuted
-        )
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = KikiBackground
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                when (selectedTab) {
-                    0 -> HomeScreen()
-                    1 -> PlaceholderScreen("Albums", "Your collections will appear here.")
-                    2 -> PlaceholderScreen("Favorites", "Your favorite moments will live here.")
-                    else -> PlaceholderScreen("Private", "Your protected media space.")
-                }
+    val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        hasPermission = it
+    }
 
-                NavigationBar(containerColor = KikiSurface) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Outlined.Collections, contentDescription = "Photos") },
-                        label = { Text("Photos") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        icon = { Icon(Icons.Outlined.FolderOpen, contentDescription = "Albums") },
-                        label = { Text("Albums") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        icon = { Icon(Icons.Outlined.FavoriteBorder, contentDescription = "Favorites") },
-                        label = { Text("Favorites") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        icon = { Icon(Icons.Outlined.Lock, contentDescription = "Private") },
-                        label = { Text("Private") }
-                    )
+    LaunchedEffect(Unit) {
+        hasPermission = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
+    LaunchedEffect(hasPermission) {
+        if (hasPermission) photos = withContext(Dispatchers.IO) { loadPhotos(context) }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Accent, background = Black, surface = Panel,
+        onBackground = White, onSurface = White
+    )) {
+        Surface(Modifier.fillMaxSize(), color = Black) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    when (tab) {
+                        0 -> GalleryScreen(
+                            photos = photos,
+                            hasPermission = hasPermission,
+                            onRequestPermission = { launcher.launch(permission) },
+                            onCalendar = { tab = 1 }
+                        )
+                        1 -> CalendarScreen(photos)
+                        else -> VaultScreen(context)
+                    }
                 }
+                FloatingNavigation(tab = tab, onTab = { tab = it })
             }
         }
     }
 }
 
+private fun loadPhotos(context: Context): List<GalleryPhoto> {
+    val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    val projection = arrayOf(
+        MediaStore.Images.Media._ID,
+        MediaStore.Images.Media.DATE_ADDED
+    )
+    val result = mutableListOf<GalleryPhoto>()
+    val cursor: Cursor? = context.contentResolver.query(
+        collection, projection, null, null,
+        "${MediaStore.Images.Media.DATE_ADDED} DESC"
+    )
+    cursor?.use {
+        val idColumn = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+        val dateColumn = it.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+        while (it.moveToNext()) {
+            val id = it.getLong(idColumn)
+            val dateMillis = it.getLong(dateColumn) * 1000L
+            val uri = Uri.withAppendedPath(collection, id.toString())
+            result += GalleryPhoto(id, uri, dateMillis)
+        }
+    }
+    return result
+}
+
 @Composable
-private fun HomeScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp)
-    ) {
-        Spacer(Modifier.height(22.dp))
+private fun GalleryScreen(
+    photos: List<GalleryPhoto>,
+    hasPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onCalendar: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 22.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = "kiki",
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.5).sp
-                )
-                Text(
-                    text = "Your moments, together.",
-                    color = KikiMuted,
-                    fontSize = 13.sp
-                )
+            Text("Gallery", fontSize = 29.sp, fontWeight = FontWeight.SemiBold, color = White)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RoundIcon(Icons.Outlined.CalendarMonth, "Calendar", onCalendar)
+                RoundIcon(Icons.Outlined.Settings, "Settings") { }
             }
-            Surface(
-                shape = CircleShape,
-                color = KikiSurface,
-                modifier = Modifier.size(46.dp)
+        }
+
+        if (!hasPermission) {
+            EmptyState(
+                title = "Your gallery starts here",
+                message = "Allow photo access to see your pictures, grouped by the day they were captured.",
+                action = "Allow access",
+                onAction = onRequestPermission
+            )
+        } else if (photos.isEmpty()) {
+            EmptyState("No photos yet", "Photos on this device will appear here.", null, null)
+        } else {
+            val sections = remember(photos) {
+                photos.groupBy { dayLabel(it.dateMillis) }.toList()
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.Search,
-                        contentDescription = "Search",
-                        tint = KikiViolet
-                    )
+                sections.forEach { (label, itemsForDay) ->
+                    item(key = "header-$label") {
+                        Text(label, color = Color(0xFFB8B8B8), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                    }
+                    item(key = "grid-$label") {
+                        val rows = (itemsForDay.size + 3) / 4
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(4),
+                            modifier = Modifier.fillMaxWidth().height((rows * 142).dp),
+                            userScrollEnabled = false,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            items(itemsForDay, key = { it.id }) { photo ->
+                                AsyncImage(
+                                    model = photo.uri,
+                                    contentDescription = "Gallery photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(133.dp)
+                                        .clip(RoundedCornerShape(25.dp))
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
 
-        Spacer(Modifier.height(28.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterPill("All", selected = true)
-            FilterPill("Photos")
-            FilterPill("Videos")
-        }
+private fun dayLabel(time: Long): String {
+    val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+    val yesterday = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date(System.currentTimeMillis() - 86400000L))
+    val value = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date(time))
+    return when (value) {
+        today -> "Today"
+        yesterday -> "Yesterday"
+        else -> SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(time))
+    }
+}
 
-        Spacer(Modifier.height(28.dp))
-        Text(
-            text = "YOUR LIBRARY",
-            color = KikiMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.5.sp
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "A little space for\neverything you keep.",
-            fontSize = 27.sp,
-            lineHeight = 33.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+@Composable
+private fun CalendarScreen(photos: List<GalleryPhoto>) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp)) {
+        Text("Calendar", fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Your photos and videos will appear here once media access is enabled.",
-            color = KikiMuted,
-            fontSize = 14.sp,
-            lineHeight = 20.sp
-        )
-        Spacer(Modifier.height(24.dp))
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(9) { index ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(112.dp)
-                        .background(
-                            color = if (index % 2 == 0) KikiSurface else Color(0xFF24212F),
-                            shape = RoundedCornerShape(15.dp)
-                        )
-                )
+        Text("Your memories, by month", color = Muted, fontSize = 14.sp)
+        Spacer(Modifier.height(26.dp))
+        val months = photos.groupBy {
+            SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(it.dateMillis))
+        }
+        if (months.isEmpty()) {
+            Text("Your photo calendar will appear here.", color = Muted)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                months.forEach { (month, monthPhotos) ->
+                    item {
+                        Text(month, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            monthPhotos.take(5).forEach { photo ->
+                                AsyncImage(
+                                    model = photo.uri,
+                                    contentDescription = "Memory from $month",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(16.dp))
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FilterPill(label: String, selected: Boolean = false) {
-    Surface(
-        color = if (selected) KikiViolet else KikiSurface,
-        shape = RoundedCornerShape(50)
+private fun VaultScreen(context: Context) {
+    val prefs = remember { context.getSharedPreferences("kiki_vault", Context.MODE_PRIVATE) }
+    var passwordSet by remember { mutableStateOf(prefs.contains("password_hash")) }
+    var unlocked by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
+        Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(78.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(if (unlocked) "Private Vault" else if (passwordSet) "Welcome back" else "Create your vault",
+            fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = label,
-            color = if (selected) Color(0xFF21163D) else Color(0xFFE8E4EF),
-            modifier = Modifier.padding(horizontal = 17.dp, vertical = 10.dp),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
+            if (unlocked) "Your private space is unlocked."
+            else if (passwordSet) "Enter your password to continue."
+            else "Choose a password to protect access to your private space.",
+            color = Muted, fontSize = 14.sp
         )
+        Spacer(Modifier.height(26.dp))
+
+        if (unlocked) {
+            Text("Your private gallery is ready for its encrypted media storage.", color = Muted)
+            Spacer(Modifier.height(18.dp))
+            OutlinedButton(onClick = { unlocked = false; password = "" }) { Text("Lock vault") }
+        } else {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; error = null },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showPassword = !showPassword }) {
+                        Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = "Toggle password visibility")
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Accent,
+                    focusedLabelColor = Accent,
+                    cursorColor = Accent
+                )
+            )
+            if (!passwordSet) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = confirmation,
+                    onValueChange = { confirmation = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Confirm password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation()
+                )
+            }
+            error?.let {
+                Spacer(Modifier.height(10.dp))
+                Text(it, color = Color(0xFFFF7777), fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = {
+                    when {
+                        password.length < 8 -> error = "Use at least 8 characters."
+                        !passwordSet && password != confirmation -> error = "The passwords do not match."
+                        !passwordSet -> {
+                            val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                            val hash = derivePasswordHash(password, salt)
+                            prefs.edit().putString("password_salt", salt.toHex())
+                                .putString("password_hash", hash.toHex()).apply()
+                            passwordSet = true
+                            unlocked = true
+                            password = ""; confirmation = ""
+                        }
+                        else -> {
+                            val salt = prefs.getString("password_salt", null)?.hexToBytes()
+                            val expected = prefs.getString("password_hash", null)?.hexToBytes()
+                            val actual = if (salt != null) derivePasswordHash(password, salt) else byteArrayOf()
+                            if (expected != null && MessageDigest.isEqual(expected, actual)) {
+                                unlocked = true; error = null; password = ""
+                            } else error = "That password is not correct."
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF171020)),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text(if (passwordSet) "Unlock vault" else "Create password", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+private fun derivePasswordHash(password: String, salt: ByteArray): ByteArray {
+    val spec = javax.crypto.spec.PBEKeySpec(password.toCharArray(), salt, 180_000, 256)
+    return try {
+        javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    } finally {
+        spec.clearPassword()
+    }
+}
+
+private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+private fun String.hexToBytes(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+@Composable
+private fun FloatingNavigation(tab: Int, onTab: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().background(Black).padding(top = 8.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+        Surface(
+            color = Color(0xFF202020),
+            shape = RoundedCornerShape(32.dp),
+            modifier = Modifier.width(226.dp).height(62.dp)
+        ) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                NavIcon(Icons.Outlined.Collections, "Gallery", tab == 0) { onTab(0) }
+                NavIcon(Icons.Outlined.CalendarMonth, "Calendar", tab == 1) { onTab(1) }
+                NavIcon(Icons.Outlined.Lock, "Private vault", tab == 2) { onTab(2) }
+            }
+        }
     }
 }
 
 @Composable
-private fun PlaceholderScreen(title: String, subtitle: String) {
+private fun NavIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.size(52.dp).clip(CircleShape)
+            .background(if (selected) Color(0xFF3A3344) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = if (selected) White else Color(0xFF9B9B9B), modifier = Modifier.size(25.dp))
+    }
+}
+
+@Composable
+private fun RoundIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(shape = CircleShape, color = Color(0xFF252525), modifier = Modifier.size(46.dp).clickable(onClick = onClick)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = Color(0xFFBDBDBD), modifier = Modifier.size(23.dp))
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, message: String, action: String?, onAction: (() -> Unit)?) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        Modifier.fillMaxSize().padding(30.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(subtitle, color = KikiMuted)
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(9.dp))
+        Text(message, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+        if (action != null && onAction != null) {
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onAction, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Black)) {
+                Text(action)
+            }
+        }
     }
 }
