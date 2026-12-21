@@ -2,6 +2,10 @@ package com.kinjaldevs.kiki
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem as PlayerMediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,10 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,6 +185,18 @@ fun MediaViewerScreen(
 ) {
     val context = LocalContext.current
     var isFavorite by remember(item) { mutableStateOf(favoriteKey(item) in readFavorites(context)) }
+    val player = remember(item.uri, item.kind) {
+        if (item.kind == MediaKind.VIDEO) {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(PlayerMediaItem.fromUri(item.uri))
+                prepare()
+                playWhenReady = true
+            }
+        } else null
+    }
+    DisposableEffect(player) {
+        onDispose { player?.release() }
+    }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
@@ -212,20 +228,24 @@ fun MediaViewerScreen(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            AsyncImage(
-                model = item.uri,
-                imageLoader = imageLoader,
-                contentDescription = item.displayName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (item.kind == MediaKind.VIDEO) {
-                FilledIconButton(
-                    onClick = { playVideo(context, item) },
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = ExtraAccent, contentColor = Color.Black)
-                ) {
-                    Icon(Icons.Outlined.PlayArrow, contentDescription = "Play video")
-                }
+            if (item.kind == MediaKind.VIDEO && player != null) {
+                AndroidView(
+                    factory = { viewContext ->
+                        PlayerView(viewContext).apply {
+                            this.player = player
+                            useController = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                AsyncImage(
+                    model = item.uri,
+                    imageLoader = imageLoader,
+                    contentDescription = item.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
         Column(Modifier.fillMaxWidth().background(ExtraPanel).padding(18.dp)) {
@@ -253,14 +273,6 @@ private fun shareMedia(context: Context, item: MediaItem) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, "Share with"))
-}
-
-private fun playVideo(context: Context, item: MediaItem) {
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(item.uri, item.mimeType ?: "video/*")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    runCatching { context.startActivity(intent) }
 }
 
 private fun formatBytes(bytes: Long): String = when {
